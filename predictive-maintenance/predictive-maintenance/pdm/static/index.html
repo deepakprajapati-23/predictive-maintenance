@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictive maintenance</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #14181f; --muted: #5d6675; --line: #e3e6ec;
+    --ok: #1a7f4b; --ok-bg: #e4f4eb; --warn: #9a6200; --warn-bg: #fdf0d5;
+    --crit: #b4232c; --crit-bg: #fde6e7; --idle: #6b7280; --idle-bg: #eceef2;
+    --accent: #2457c5; --thr: #b4232c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1218; --panel: #171b23; --ink: #e8ebf1; --muted: #98a2b3; --line: #262c37;
+      --ok: #4cc38a; --ok-bg: #12301f; --warn: #f0b64a; --warn-bg: #36290e;
+      --crit: #ff6b73; --crit-bg: #3b1519; --idle: #9aa3b2; --idle-bg: #232834;
+      --accent: #7aa2ff; --thr: #ff6b73;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1218; --panel: #171b23; --ink: #e8ebf1; --muted: #98a2b3; --line: #262c37;
+    --ok: #4cc38a; --ok-bg: #12301f; --warn: #f0b64a; --warn-bg: #36290e;
+    --crit: #ff6b73; --crit-bg: #3b1519; --idle: #9aa3b2; --idle-bg: #232834;
+    --accent: #7aa2ff; --thr: #ff6b73;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  h2 { font-size: 13px; margin: 0 0 10px; font-weight: 650; letter-spacing: .02em; color: var(--muted);
+       text-transform: uppercase; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+  .dot.on { background: var(--ok); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .kpis { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-left: auto; }
+  .kpi b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--panel);
+          cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .card:hover { border-color: var(--accent); }
+  .card.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .card.critical { border-color: var(--crit); background: var(--crit-bg); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .name { font-weight: 650; }
+  .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .chip.ok { color: var(--ok); background: var(--ok-bg); }
+  .chip.warning { color: var(--warn); background: var(--warn-bg); }
+  .chip.critical { color: var(--crit); background: var(--crit-bg); }
+  .card.critical .chip.critical { background: var(--panel); }
+  .chip.warming { color: var(--idle); background: var(--idle-bg); }
+  .prob { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .prob small { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .bar { position: relative; height: 6px; background: var(--idle-bg); border-radius: 3px; margin: 6px 0 10px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--ok); }
+  .bar.warning i { background: var(--warn); } .bar.critical i { background: var(--crit); }
+  .bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--thr); }
+  .vals { display: grid; gap: 2px; font-size: 12px; }
+  .vals div { display: flex; justify-content: space-between; gap: 6px; }
+  .vals span { color: var(--muted); } .vals b { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .vals .miss b { color: var(--muted); font-weight: 400; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .toolbar h2 { margin: 0 auto 0 0; }
+  button.act { font: inherit; font-size: 12px; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+               border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button.act:hover { border-color: var(--accent); }
+  button.danger { border-color: var(--crit); color: var(--crit); }
+  .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+  .mini { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .mini header { all: unset; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .mini b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; overflow: visible; }
+  .axis { stroke: var(--line); stroke-width: 1; } .line { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+  .thr { stroke: var(--thr); stroke-width: 1; stroke-dasharray: 4 3; }
+  .lbl { fill: var(--muted); font-size: 10px; }
+  .feed { display: grid; gap: 8px; max-height: 420px; overflow: auto; }
+  .alert { border-left: 3px solid var(--idle); padding: 6px 10px; background: var(--idle-bg); border-radius: 0 6px 6px 0; font-size: 12px; }
+  .alert.open, .alert.renotify, .alert.failure { border-color: var(--crit); background: var(--crit-bg); }
+  .alert.clear { border-color: var(--ok); background: var(--ok-bg); }
+  .alert .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+  .badge { display: inline-block; font-size: 10px; padding: 0 6px; border-radius: 4px; margin-right: 4px; border: 1px solid var(--line); }
+  .badge.ok { color: var(--ok); } .badge.bad { color: var(--crit); }
+  .empty { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 3px 0; } td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .flag { color: var(--crit); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Predictive maintenance</h1>
+  <span class="live"><span class="dot" id="dot"></span><span id="conn">connecting…</span></span>
+  <div class="kpis" id="kpis"></div>
+</header>
+<main>
+  <div class="stack">
+    <section class="panel"><h2>Fleet &mdash; failure probability within 24 h</h2><div class="grid" id="grid"></div></section>
+    <section class="panel" id="detail"></section>
+  </div>
+  <div class="stack">
+    <section class="panel">
+      <div class="toolbar"><h2>Alerts</h2><button class="act" id="test-alert">Send test alert</button></div>
+      <div class="feed" id="feed"></div></section>
+    <section class="panel"><h2>Pipeline health</h2><table id="sys"></table></section>
+    <section class="panel"><h2>Sensor drift (fleet vs. training)</h2><table id="drift"></table></section>
+    <section class="panel"><h2>Model</h2><table id="model"></table></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LABEL = {temperature_c:['Temp','°C',1], vibration_mm_s:['Vibration','mm/s',2], pressure_bar:['Pressure','bar',2],
+               rpm:['Speed','rpm',0], motor_current_a:['Current','A',1], oil_particles_ppm:['Oil part.','ppm',1]};
+const SENSORS = Object.keys(LABEL);
+let snap = null, hist = null, selected = null, threshold = 0.7;
+
+const fmt = (v, d) => v == null ? '—' : v.toFixed(d);
+const pct = p => p == null ? '—' : Math.round(p * 100) + '%';
+const clock = ts => new Date(ts * 1000).toLocaleTimeString();
+
+function line(vals, w, h, lo, hi) {                       // null values break the line (missing data)
+  const n = vals.length; let d = '', pen = false;
+  vals.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    const x = n < 2 ? 0 : i / (n - 1) * w, y = h - (v - lo) / ((hi - lo) || 1) * h;
+    d += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); pen = true;
+  });
+  return d;
+}
+
+function renderKpis() {
+  const m = snap.machines, crit = m.filter(x => x.status === 'critical').length,
+        warn = m.filter(x => x.status === 'warning').length, s = snap.stats;
+  $('kpis').innerHTML = [
+    ['Machines', m.length], ['Critical', crit], ['Warning', warn],
+    ['Msgs / s', s.msgs_per_sec], ['Latency', s.latency_ms == null ? '—' : Math.round(s.latency_ms) + ' ms'],
+  ].map(([k, v]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join('');
+}
+
+function renderGrid() {
+  $('grid').innerHTML = snap.machines.map(m => {
+    const p = m.prob, st = m.status;
+    const vals = SENSORS.map(s => {
+      const v = m.values[s], [name, unit, d] = LABEL[s];
+      return `<div class="${v == null ? 'miss' : ''}"><span>${name}</span><b>${v == null ? 'no data' : fmt(v, d) + ' ' + unit}</b></div>`;
+    }).join('');
+    return `<button class="card ${st} ${m.machine_id === selected ? 'sel' : ''}" data-id="${esc(m.machine_id)}">
+      <div class="card-top"><span class="name">${esc(m.machine_id)}</span><span class="chip ${st}">${st}</span></div>
+      <div class="prob">${pct(p)} <small>failure risk</small></div>
+      <div class="bar ${st}"><i style="width:${(p || 0) * 100}%"></i><u style="left:${threshold * 100}%"></u></div>
+      <div class="vals">${vals}</div></button>`;
+  }).join('') || '<div class="empty">Waiting for data…</div>';
+  document.querySelectorAll('.card').forEach(c => c.onclick = () => { selected = c.dataset.id; hist = null; render(); loadHistory(); });
+}
+
+function renderDetail() {
+  const m = snap.machines.find(x => x.machine_id === selected);
+  if (!m) { $('detail').innerHTML = '<div class="empty">Select a machine.</div>'; return; }
+  const pts = hist && hist.machine_id === selected ? hist.points : [];
+  const W = 600, H = 120;
+  const prob = line(pts.map(p => p.p), W, H, 0, 1);
+  const drivers = m.drivers.length ? m.drivers.map(d => `${LABEL[d.sensor][0]} ${d.z > 0 ? '+' : ''}${d.z}σ`).join(' · ') : '—';
+  const minis = SENSORS.map((s, i) => {
+    const series = pts.map(p => p.v[i]), ok = series.filter(v => v != null);
+    const lo = ok.length ? Math.min(...ok) : 0, hi = ok.length ? Math.max(...ok) : 1;
+    return `<div class="mini"><header><span>${LABEL[s][0]} (${LABEL[s][1]})</span><b>${fmt(m.values[s], LABEL[s][2])}</b></header>
+      <svg viewBox="0 0 200 44" preserveAspectRatio="none" role="img" aria-label="${LABEL[s][0]} trend">
+      <path class="line" d="${line(series, 200, 40, lo, hi)}"/></svg></div>`;
+  }).join('');
+  $('detail').innerHTML = `
+    <div class="toolbar"><h2>${esc(m.machine_id)} &mdash; ${m.status}</h2>
+      <button class="act danger" id="inject">Inject fault</button></div>
+    <div class="empty" style="margin-bottom:6px">Main drivers: ${drivers} &nbsp;|&nbsp; missing in window: ${pct(m.missing_frac)}</div>
+    <svg viewBox="0 0 ${W + 34} ${H + 18}" role="img" aria-label="Failure probability over time">
+      <g transform="translate(30,4)">
+        <line class="axis" x1="0" x2="${W}" y1="${H}" y2="${H}"/>
+        <line class="thr" x1="0" x2="${W}" y1="${H * (1 - threshold)}" y2="${H * (1 - threshold)}"/>
+        <text class="lbl" x="-4" y="${H * (1 - threshold) + 3}" text-anchor="end">${pct(threshold)}</text>
+        <text class="lbl" x="-4" y="8" text-anchor="end">100%</text><text class="lbl" x="-4" y="${H}" text-anchor="end">0%</text>
+        <path class="line" d="${prob}"/>
+      </g></svg>
+    <div class="charts">${minis}</div>`;
+  $('inject').onclick = async () => { await fetch(`/api/machines/${selected}/inject-fault`, {method: 'POST'}); };
+}
+
+function renderFeed() {
+  $('feed').innerHTML = snap.alerts.map(a => {
+    const dl = a.deliveries.map(d => `<span class="badge ${d.ok ? 'ok' : 'bad'}" title="${esc(d.detail)}">${d.ok ? '✓' : '✗'} ${d.channel}</span>`).join('');
+    return `<div class="alert ${a.type}"><div class="meta"><b>${a.type.toUpperCase()} · ${esc(a.machine_id)}</b><span>${clock(a.ts)}</span></div>
+      ${esc(a.message)}<div>${dl}</div></div>`;
+  }).join('') || '<div class="empty">No alerts yet. Threshold: ' + pct(threshold) + '</div>';
+}
+
+function renderSide() {
+  const s = snap.stats;
+  $('sys').innerHTML = [['Messages processed', s.processed], ['Rows scored', s.scored], ['Scoring time / batch', s.score_ms == null ? '—' : s.score_ms + ' ms'],
+    ['Rejected messages', s.rejected], ['Model errors', s.model_errors]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  const d = snap.drift;
+  $('drift').innerHTML = d.ready ? d.sensors.map(x => `<tr><td>${LABEL[x.sensor][0]}</td><td class="${x.drifting ? 'flag' : ''}">${x.z > 0 ? '+' : ''}${x.z}σ ${x.drifting ? '⚠ drifting' : 'ok'}</td></tr>`).join('')
+                         : '<tr><td class="empty">Collecting baseline…</td></tr>';
+}
+
+function render() { if (!snap) return; threshold = snap.threshold; if (!selected && snap.machines.length) selected = snap.machines[0].machine_id;
+  renderKpis(); renderGrid(); renderDetail(); renderFeed(); renderSide(); }
+
+async function loadHistory() {
+  if (!selected) return;
+  try { const r = await fetch(`/api/history/${selected}?n=300`); if (r.ok) { hist = await r.json(); renderDetail(); } } catch (e) {}
+}
+
+async function loadModel() {
+  const m = await (await fetch('/api/model')).json(), t = m.metrics.test, a = m.metrics.alerting;
+  $('model').innerHTML = [['Version', m.version], ['Algorithm', m.metrics.selected_model.replaceAll('_', ' ')], ['ROC-AUC', t.roc_auc], ['PR-AUC', t.pr_auc],
+    ['Failures caught (replay)', a.detection_rate == null ? '—' : pct(a.detection_rate)],
+    ['Median lead time', a.median_lead_time_hours == null ? '—' : a.median_lead_time_hours + ' h'],
+    ['False alerts / machine-month', a.false_alerts_per_machine_month]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+}
+
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.onopen = () => { $('dot').className = 'dot on'; $('conn').textContent = 'live'; };
+  es.onmessage = e => { snap = JSON.parse(e.data); render(); };
+  es.onerror = () => { $('dot').className = 'dot'; $('conn').textContent = 'reconnecting…'; };
+}
+$('test-alert').onclick = () => fetch('/api/alerts/test', {method: 'POST'});
+connect(); loadModel(); setInterval(loadHistory, 1000);
+</script>
+</body>
+</html>

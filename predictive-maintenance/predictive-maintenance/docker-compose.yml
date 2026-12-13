@@ -1,0 +1,76 @@
+# Predictive maintenance stack:  redpanda (Kafka API) -> producer -> api (processor + model + dashboard)
+#   docker compose up --build        then open http://localhost:8000   (mail UI: http://localhost:8025)
+x-app: &app
+  build: .
+  image: pdm:latest
+  environment: &env
+    BUS_BACKEND: kafka
+    KAFKA_BOOTSTRAP: redpanda:9092
+    MODEL_PATH: /models/model.joblib
+    N_MACHINES: ${N_MACHINES:-8}
+    TICK_SECONDS: ${TICK_SECONDS:-0.25}
+
+services:
+  redpanda:                       # single-node, Kafka-API-compatible broker
+    image: redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  trainer:                        # one-shot: trains the model into the shared volume if absent
+    <<: *app
+    command: >
+      sh -c "[ -f /models/model.joblib ] && echo 'model exists, skipping training' ||
+             python -m pdm.train --machines ${TRAIN_MACHINES:-30} --ticks ${TRAIN_TICKS:-11520} --out /models"
+    volumes: [models:/models]
+    restart: "no"
+
+  producer:                       # simulated sensor fleet -> Kafka topic pdm.sensor-readings
+    <<: *app
+    command: python -m pdm.producer
+    depends_on:
+      redpanda: {condition: service_healthy}
+    restart: unless-stopped
+
+  api:                            # Kafka consumer + feature engineering + model + alerts + dashboard
+    <<: *app
+    command: uvicorn pdm.api:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    environment:
+      <<: *env
+      ALERT_THRESHOLD: ${ALERT_THRESHOLD:-0.7}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://localhost:8000/api/webhook-sink}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-oncall@example.com}
+      # Optional SMS (Twilio): set these in a .env file
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      ALERT_SMS_TO: ${ALERT_SMS_TO:-}
+    volumes: [models:/models]
+    depends_on:
+      redpanda: {condition: service_healthy}
+      trainer: {condition: service_completed_successfully}
+      mailpit: {condition: service_started}
+    restart: unless-stopped
+
+  mailpit:                        # catches alert e-mails locally; UI on :8025
+    image: axllent/mailpit:v1.20
+    ports: ["8025:8025"]
+    restart: unless-stopped
+
+volumes:
+  models:

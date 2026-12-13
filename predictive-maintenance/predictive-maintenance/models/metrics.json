@@ -1,0 +1,67 @@
+{
+  "selected_model": "random_forest",
+  "validation_pr_auc": {
+    "hist_gradient_boosting": 0.8577081096278142,
+    "random_forest": 0.9121385635734817
+  },
+  "test": {
+    "roc_auc": 0.9771,
+    "pr_auc": 0.8076,
+    "precision_at_threshold": 0.7059,
+    "recall_at_threshold": 0.7281,
+    "positive_rate": 0.0833,
+    "rows": 44949
+  },
+  "alerting": {
+    "failures_total": 13,
+    "failures_detected": 13,
+    "detection_rate": 1.0,
+    "median_lead_time_hours": 29.4,
+    "false_alerts": 9,
+    "false_alerts_per_machine_month": 1.69
+  },
+  "threshold": 0.7,
+  "horizon_hours": 24.0,
+  "top_features": [
+    {
+      "feature": "motor_current_a__mean_l",
+      "importance": 0.079
+    },
+    {
+      "feature": "vibration_mm_s__mean_l",
+      "importance": 0.0562
+    },
+    {
+      "feature": "vibration_mm_s__mean_s",
+      "importance": 0.039
+    },
+    {
+      "feature": "oil_particles_ppm__mean_l",
+      "importance": 0.0384
+    },
+    {
+      "feature": "motor_current_a__mean_s",
+      "importance": 0.035
+    },
+    {
+      "feature": "temperature_c__mean_l",
+      "importance": 0.0276
+    },
+    {
+      "feature": "temperature_c__mean_s",
+      "importance": 0.025
+    },
+    {
+      "feature": "rpm__mean_l",
+      "importance": 0.0248
+    },
+    {
+      "feature": "oil_particles_ppm__mean_s",
+      "importance": 0.0215
+    },
+    {
+      "feature": "rpm__mean_s",
+      "importance": 0.0195
+    }
+  ]
+}
